@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: evp-dev
+
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: postgres
+
+  template:
+    metadata:
+      labels:
+        app: postgres
+
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+
+          ports:
+            - containerPort: 5432
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+
+            - name: POSTGRES_DB
+              value: "evp"
+
+            - name: PGDATA
+              value: "/var/lib/postgresql/data/pgdata"
+
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: evp-db-credentials
+                  key: POSTGRES_PASSWORD
+
+            - name: EVP_WRITER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: evp-db-credentials
+                  key: EVP_WRITER_PASSWORD
+
+            - name: EVP_READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: evp-db-credentials
+                  key: EVP_READER_PASSWORD
+
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+
+            - name: postgres-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-data
+
+        - name: postgres-init
+          configMap:
+            name: postgres-init
+            defaultMode: 0755

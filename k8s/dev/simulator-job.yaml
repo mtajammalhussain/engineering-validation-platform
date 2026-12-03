@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: simulator
+  namespace: evp-dev
+
+spec:
+  backoffLimit: 2
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: simulator
+          image: evp-simulator:patched
+          imagePullPolicy: IfNotPresent
+
+          env:
+            - name: APP_ENV
+              value: "dev"
+
+            - name: RESULTS_API_URL
+              value: "http://results-api:8001"
+
+            - name: RESULTS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: evp-results-api-key
+                  key: RESULTS_API_KEY
+
+            - name: SIM_MODE
+              value: "once"
+
+            - name: SIM_BATCH_SIZE
+              value: "3"
