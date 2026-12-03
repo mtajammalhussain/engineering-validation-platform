@@ -4,11 +4,13 @@ A DevOps and Cloud Engineering portfolio project that simulates a small engineer
 
 The main purpose of this project is not only to build the application, but to design and operate it using modern DevOps practices including containerisation, CI/CD, Kubernetes, Infrastructure as Code, monitoring, security, and disaster recovery.
 
-> **Project status:** Application development and Dockerization completed.
+
+> **Project status:** Application development, Dockerization, separate Docker Compose environments, and local Kubernetes deployment completed.
 >
 > Docker images are published to GitHub Container Registry (GHCR).
-> Development and production deployment, Kubernetes, CI/CD, Terraform,
-> monitoring and disaster recovery are being implemented progressively.
+> The Kubernetes deployment has been validated using k3d, including PostgreSQL persistence, database migrations, application services, and end-to-end testing.
+>
+> CI/CD, Terraform, monitoring, and disaster recovery are planned for subsequent development stages.
 
 ---
 
@@ -173,15 +175,21 @@ Separate development and production environments will be used, with automated de
 - Multi-platform Docker images (AMD64 and ARM64) published to private GHCR packages
 - Separate Docker Compose development and production-like environments
 - PostgreSQL health checks, database initialization and end-to-end testing
+- Local Kubernetes cluster using k3d and k3s
+- Kubernetes Deployments and ClusterIP Services for PostgreSQL, Results API, and Reporting API
+- Persistent PostgreSQL storage using a PersistentVolumeClaim
+- Kubernetes Secrets and ConfigMap for credentials and database initialization
+- Alembic database migration and Simulator Kubernetes Jobs
+- CPU and memory requests/limits for long-running Deployments
+- Kubernetes end-to-end verification: 3 simulated results accepted, stored, and reported
 
 ### In Progress
 
-- Kubernetes and deployment documentation
+- Kubernetes deployment documentation and final review
 
 ### Planned
 
 - Automated CI/CD pipeline with GitHub Actions
-- Kubernetes deployment
 - Terraform infrastructure
 - Monitoring with Prometheus and Grafana
 - Additional DevSecOps controls
@@ -193,3 +201,4 @@ Separate development and production environments will be used, with automated de
 
 - [Dockerization Guide](docs/DOCKER.md)
 - [Development and Production Environments](docs/ENVIRONMENTS.md)
+- [Kubernetes Deployment Guide](docs/KUBERNETES.md)

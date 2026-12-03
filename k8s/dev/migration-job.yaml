@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migration
+  namespace: evp-dev
+
+spec:
+  backoffLimit: 2
+
+  template:
+    spec:
+      restartPolicy: Never
+
+      containers:
+        - name: alembic
+          image: evp-results-api:patched
+          imagePullPolicy: IfNotPresent
+
+          command: ["alembic", "upgrade", "head"]
+
+          env:
+            - name: DB_HOST
+              value: "db"
+
+            - name: DB_PORT
+              value: "5432"
+
+            - name: DB_NAME
+              value: "evp"
+
+            - name: DB_USER
+              value: "evp_writer"
+
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: evp-db-credentials
+                  key: EVP_WRITER_PASSWORD

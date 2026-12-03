@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reporting-api
+  namespace: evp-dev
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: reporting-api
+
+  template:
+    metadata:
+      labels:
+        app: reporting-api
+
+    spec:
+      containers:
+        - name: reporting-api
+          image: evp-reporting-api:patched
+          imagePullPolicy: IfNotPresent
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          ports:
+            - containerPort: 8001
+
+          env:
+            - name: APP_ENV
+              value: "dev"
+
+            - name: PORT
+              value: "8002"
+
+            - name: DB_HOST
+              value: "db"
+
+            - name: DB_PORT
+              value: "5432"
+
+            - name: DB_NAME
+              value: "evp"
+
+            - name: DB_USER
+              value: "evp_reader"
+
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: evp-db-credentials
+                  key: EVP_READER_PASSWORD
+
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8002
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 20
