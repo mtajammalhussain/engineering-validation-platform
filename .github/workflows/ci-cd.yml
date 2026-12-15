@@ -1,3 +1,4 @@
+
 name: EVP CI/CD
 
 on:
@@ -42,3 +43,32 @@ jobs:
         working-directory: services/${{ matrix.service }}
         run: |
           python -m pytest tests/unit -q
+
+
+  docker-build:
+    name: Docker Build - ${{ matrix.service }}
+    needs: unit-tests
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - results-api
+          - reporting-api
+          - simulator
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/${{ matrix.service }}
+          file: ./services/${{ matrix.service }}/Dockerfile
+          push: false
+          tags: evp-${{ matrix.service }}:ci-test
