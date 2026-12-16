@@ -17,6 +17,8 @@ spec:
         app: reporting-api
 
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
       containers:
         - name: reporting-api
           image: evp-reporting-api:patched

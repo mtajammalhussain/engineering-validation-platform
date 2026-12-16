@@ -17,6 +17,8 @@ spec:
         app: results-api
 
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
       containers:
         - name: results-api
           image: evp-results-api:patched
