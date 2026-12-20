@@ -90,10 +90,14 @@ jobs:
 
 
   deploy-dev:
-    name: Deploy to Kubernetes Dev
+    name: Deploy to Proxmox K3s Dev
     needs: docker-build
+
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: [self-hosted, macOS, ARM64, evp-deploy]
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
 
     permissions:
       contents: read
@@ -102,27 +106,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify Kubernetes environment
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:evp-ci
+          ping: 100.91.126.51
+
+      - name: Configure SSH authentication
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.EVP_DEPLOY_SSH_KEY }}
         run: |
-          test "$(kubectl config current-context)" = "k3d-evp"
-          kubectl get namespace evp-dev
-          kubectl get secret ghcr-pull-secret -n evp-dev
+          set -euo pipefail
 
-      - name: Deploy application images
+          umask 077
+          mkdir -p "$HOME/.ssh"
+
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/evp_deploy"
+
+          cp .github/evp_proxmox_known_hosts "$HOME/.ssh/known_hosts"
+
+          chmod 600 "$HOME/.ssh/evp_deploy"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          ssh-keygen -y -f "$HOME/.ssh/evp_deploy" >/dev/null
+
+      - name: Deploy application images to Proxmox
         run: |
-          kubectl apply -f k8s/dev/results-api-deployment.yaml
-          kubectl apply -f k8s/dev/reporting-api-deployment.yaml
+          set -euo pipefail
 
-          kubectl set image deployment/results-api \
-            results-api=ghcr.io/mtajammalhussain/evp-results-api:${{ github.sha }} \
-            -n evp-dev
-
-          kubectl set image deployment/reporting-api \
-            reporting-api=ghcr.io/mtajammalhussain/evp-reporting-api:${{ github.sha }} \
-            -n evp-dev
-
-      - name: Verify deployment
-        run: |
-          kubectl rollout status deployment/results-api -n evp-dev --timeout=180s
-          kubectl rollout status deployment/reporting-api -n evp-dev --timeout=180s
-          kubectl get deployments -n evp-dev
+          ssh -T \
+            -i "$HOME/.ssh/evp_deploy" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=15 \
+            evpdeploy@100.91.126.51 \
+            "deploy $GITHUB_SHA"
