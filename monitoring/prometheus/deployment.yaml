@@ -6,6 +6,8 @@ metadata:
 
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: prometheus
@@ -24,6 +26,8 @@ spec:
           args:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=3d"
+            - "--storage.tsdb.retention.size=512MB"
           volumeMounts:
             - name: prometheus-config
               mountPath: /etc/prometheus
@@ -50,4 +54,5 @@ spec:
           configMap:
             name: prometheus-config
         - name: prometheus-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: prometheus-data
