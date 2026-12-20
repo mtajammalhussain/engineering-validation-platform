@@ -6,6 +6,8 @@ metadata:
 
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
 
   selector:
     matchLabels:
@@ -53,6 +55,14 @@ spec:
               mountPath: /etc/grafana/provisioning/datasources
               readOnly: true
 
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+
+            - name: dashboard-files
+              mountPath: /etc/grafana/dashboards
+              readOnly: true
+
             - name: grafana-data
               mountPath: /var/lib/grafana
 
@@ -74,6 +84,14 @@ spec:
         - name: datasource-config
           configMap:
             name: grafana-datasource
+
+        - name: dashboard-provider
+          configMap:
+            name: grafana-dashboard-provider
+
+        - name: dashboard-files
+          configMap:
+            name: grafana-dashboards
 
         - name: grafana-data
           persistentVolumeClaim:
