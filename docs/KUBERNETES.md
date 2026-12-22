@@ -3,7 +3,7 @@
 
 ## 1. Overview
 
-The Engineering Validation Platform (EVP) is deployed to a local Kubernetes cluster using k3d and k3s.
+The Engineering Validation Platform (EVP) was initially deployed to a local Kubernetes cluster using k3d. The application was subsequently deployed to a remote K3s cluster hosted on a Proxmox virtual machine.
 
 The deployment includes:
 
@@ -17,7 +17,7 @@ The deployment includes:
 
 The Kubernetes deployment has been successfully verified using an end-to-end simulation.
 
-This configuration is intended for local development and learning, not production deployment.
+Both environments are intended for development, testing and demonstration rather than production deployment.
 
 ## 2. Prerequisites and Cluster Setup
 
@@ -574,7 +574,7 @@ kubectl get endpointslices -n evp-dev \
 
 ## 12. Security and Known Limitations
 
-This Kubernetes deployment is intended for local development and learning.
+The Kubernetes environments are intended for development, testing and demonstration.
 
 ### Implemented practices
 
@@ -592,7 +592,7 @@ This Kubernetes deployment is intended for local development and learning.
 
 ### Known limitations
 
-- The cluster is local and is not highly available.
+- The Proxmox environment uses a single-node K3s cluster and is not highly available.
 - PostgreSQL has one replica and local persistent storage.
 - The `local-path` StorageClass is not a production-grade shared storage solution.
 - Secrets require additional access controls and encryption planning for production.
@@ -602,6 +602,236 @@ This Kubernetes deployment is intended for local development and learning.
 - Migration and Simulator Jobs do not have CPU/memory requests or limits.
 - Additional container security hardening remains necessary.
 - Previously identified container-image vulnerabilities require further remediation.
-- Automated Kubernetes deployment, monitoring, backup, disaster recovery and production hardening remain future work.
+- Automated application deployment and monitoring have been implemented on Proxmox. Automated backups, disaster recovery verification and production hardening remain future work.
 
 The successful local Kubernetes deployment demonstrates application orchestration and service integration. It must not be interpreted as production readiness.
+
+
+## 13. Proxmox K3s Deployment
+
+### 13.1 Environment
+
+The remote Kubernetes environment removes the dependency on Docker Desktop
+and the availability of the local development computer.
+
+| Component | Configuration |
+|---|---|
+| Virtualisation | Proxmox VE |
+| Operating system | Ubuntu 24.04 LTS |
+| Kubernetes distribution | K3s |
+| Cluster topology | Single-node control plane |
+| CPU | 4 virtual CPUs |
+| Memory | 8 GiB |
+| Application namespace | evp-dev |
+| Monitoring namespace | monitoring |
+| Private connectivity | Tailscale |
+| Remote administration | SSH |
+| Container registry | GHCR |
+| Persistent storage | local-path |
+
+K3s uses containerd as its container runtime.
+
+The Proxmox virtual machine is independent of the AWS infrastructure
+provisioned using Terraform.
+
+### 13.2 Cluster verification
+
+Execute the following commands on the Ubuntu virtual machine:
+
+```bash
+sudo k3s kubectl get nodes
+sudo k3s kubectl get namespaces
+sudo k3s kubectl get storageclass
+```
+
+The K3s node should be Ready, and the local-path StorageClass should
+be available.
+
+### 13.3 Initial application setup
+
+The Proxmox deployment reuses the Kubernetes manifests stored in:
+
+`k8s/dev/`
+
+The overall installation sequence is:
+
+1. Create the evp-dev namespace.
+2. Create the database credentials and Results API key Secrets.
+3. Create the GHCR image-pull Secret.
+4. Create the PostgreSQL initialization ConfigMap.
+5. Deploy PostgreSQL and its persistent storage.
+6. Execute the Alembic database migration Job.
+7. Deploy the Results API and Reporting API.
+8. Execute the Simulator Job.
+9. Verify the database records and Reporting API response.
+
+The namespace, Secrets, ConfigMap and PostgreSQL setup follow the
+procedure described in Sections 4 and 5, using `sudo k3s kubectl`
+instead of the local `kubectl` command.
+
+### 13.4 Container images
+
+Unlike the local k3d deployment, the remote K3s deployment pulls
+application images from GitHub Container Registry:
+
+- ghcr.io/mtajammalhussain/evp-results-api
+- ghcr.io/mtajammalhussain/evp-reporting-api
+- ghcr.io/mtajammalhussain/evp-simulator
+
+Each image is tagged with the Git commit SHA.
+
+The original development manifests contain local image references
+such as `evp-results-api:patched`.
+
+For the initial Proxmox deployment, temporary copies of the application
+and Job manifests were created with the corresponding GHCR image
+references.
+
+The Pod specifications must reference the registry authentication Secret
+when pulling private images:
+
+```yaml
+imagePullSecrets:
+  - name: ghcr-pull-secret
+```
+
+The image-pull Secret must exist in the evp-dev namespace and contain
+valid registry-read credentials.
+
+Do not commit registry tokens or generated credential files.
+
+The original local development manifests remain available for k3d.
+A dedicated version-controlled deployment overlay for GHCR images
+would improve reproducibility.
+
+### 13.5 Deployment verification
+
+Inspect the running workloads:
+
+```bash
+sudo k3s kubectl get deployments,pods,jobs,svc,pvc -n evp-dev
+```
+
+Expected application state:
+
+| Resource | Expected state |
+|---|---|
+| PostgreSQL | 1/1 Ready |
+| Results API | 1/1 Ready |
+| Reporting API | 1/1 Ready |
+| Database migration Job | Complete |
+| Simulator Job | Complete |
+| PostgreSQL PVC | Bound |
+
+Inspect the Simulator logs:
+
+```bash
+sudo k3s kubectl logs -n evp-dev job/simulator
+```
+
+Verify the database records:
+
+```bash
+sudo k3s kubectl exec -n evp-dev deployment/postgres -- \
+  psql -U postgres -d evp \
+  -c "SELECT COUNT(*) FROM test_results;"
+```
+
+The initial Proxmox end-to-end verification produced:
+
+- Three synthetic ECU test results.
+- Three results accepted by the Results API.
+- Three records stored in PostgreSQL.
+- Successful retrieval through the Reporting API.
+
+### 13.6 Accessing application services
+
+Application Services use the ClusterIP type and are not directly
+exposed to the public internet.
+
+To access the Reporting API, run the following command on the
+Proxmox virtual machine:
+
+```bash
+sudo k3s kubectl port-forward -n evp-dev svc/reporting-api 8002:8002
+```
+
+From a separate terminal on the virtual machine:
+
+```bash
+curl -i http://localhost:8002/api/v1/reports/summary
+```
+
+For browser access from a local computer, an SSH tunnel can forward
+the remote loopback port through the private Tailscale connection.
+
+With the Kubernetes port-forward running on the virtual machine,
+execute the following on the local computer:
+
+```bash
+ssh -N -L 8002:127.0.0.1:8002 ubuntu@VM_TAILSCALE_IP
+```
+
+Replace VM_TAILSCALE_IP with the actual private address and use the
+configured SSH authentication key.
+
+The Reporting API can then be accessed locally through:
+
+- http://localhost:8002/docs
+- http://localhost:8002/api/v1/reports/summary
+
+The equivalent procedure can be used for the Results API on port 8001.
+
+### 13.7 Automated application updates
+
+GitHub Actions automatically deploys the Results API and Reporting API
+following successful pushes to the dev branch.
+
+The deployment uses GitHub-hosted runners, Tailscale, restricted SSH
+authentication and Kubernetes RBAC.
+
+The two API Deployments are updated to the corresponding commit-tagged
+GHCR images. Kubernetes rollout checks confirm successful deployment.
+
+Inspect the deployed image references:
+
+```bash
+sudo k3s kubectl get deployments -n evp-dev \
+  -o custom-columns='NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
+```
+
+The workflow does not automatically recreate PostgreSQL, execute
+database migrations, rerun the Simulator Job or deploy monitoring
+resources.
+
+See [CI/CD documentation](CI_CD.md) for the complete pipeline.
+
+### 13.8 Monitoring
+
+Prometheus and Grafana are deployed separately in the monitoring namespace.
+
+Prometheus collects metrics from both application APIs. Grafana provides
+visualisation through a provisioned application dashboard.
+
+Inspect the monitoring resources:
+
+```bash
+sudo k3s kubectl get deployments,pods,svc,pvc -n monitoring
+```
+
+The monitoring manifests are stored in the repository under
+`monitoring/`.
+
+### 13.9 Persistent storage and recovery limitations
+
+PostgreSQL, Prometheus and Grafana use PersistentVolumeClaims backed
+by local-path storage.
+
+This storage persists independently of individual Pod replacement,
+but it remains dependent on the underlying node and disk.
+
+A persistent volume is not a substitute for an independent backup.
+
+Full recovery following virtual machine or disk failure has not yet
+been verified. The current deployment is not designed for high
+availability.
