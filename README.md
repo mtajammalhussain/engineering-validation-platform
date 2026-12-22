@@ -27,7 +27,7 @@ The project demonstrates how a small application can be packaged, deployed, moni
 | Terraform AWS infrastructure | Provisioned and tested; subsequently destroyed |
 | Prometheus and Grafana | Implemented |
 | DevSecOps | Multiple security controls implemented |
-| Disaster recovery | Strategy to be documented; full restore not yet verified |
+| Disaster recovery | Strategy documented; full restore not yet verified |
 
 The active demonstration environment is a **single-node K3s Kubernetes cluster on a Proxmox virtual machine**.
 
@@ -232,6 +232,8 @@ Prometheus collects metrics every 15 seconds, and Grafana visualizes:
 
 Prometheus `up = 1` indicates a successful scrape; it is not equivalent to a guarantee of 100% application uptime.
 
+See [Monitoring Documentation](docs/MONITORING.md).
+
 ## Infrastructure as Code
 
 Terraform was used to provision and validate a temporary AWS environment.
@@ -249,9 +251,11 @@ The EC2 environment was used to test application deployment with Docker Compose.
 
 After validation, all 13 Terraform-managed AWS resources were destroyed to prevent continuing costs.
 
-The Terraform implementation is maintained on the `feat/terraform` branch.
+The Terraform implementation is maintained in `terraform/aws/` and has been merged into the `dev` branch.
 
 The active Proxmox virtual machine is not provisioned by this AWS Terraform configuration.
+
+See [Terraform Documentation](docs/TERRAFORM.md).
 
 ## Security
 
@@ -269,6 +273,8 @@ The project incorporates several security controls:
 
 Trivy scanning identified vulnerabilities that were partially reduced through image updates. The project does not claim that all known vulnerabilities were eliminated or that image scanning is automatically enforced by the current CI/CD pipeline.
 
+See [Security and DevSecOps Documentation](docs/SECURITY.md).
+
 ## Disaster Recovery and Limitations
 
 Kubernetes manages the desired number of application Pods and can replace failed Pods when the cluster node remains available.
@@ -283,6 +289,8 @@ However, the current single-node environment has important limitations:
 
 A production-oriented recovery approach would include automated off-node database backups, restore testing, infrastructure rebuild procedures and tested rollback steps.
 
+See [Disaster Recovery Documentation](docs/DISASTER_RECOVERY.md).
+
 ## Repository Documentation
 
 - [Application Specification](docs/APP_SPEC.md)
@@ -291,6 +299,10 @@ A production-oriented recovery approach would include automated off-node databas
 - [Kubernetes Deployment Guide](docs/KUBERNETES.md)
 - [CI/CD Documentation](docs/CI_CD.md)
 - [Testing Documentation](docs/TESTING.md)
+- [Terraform Documentation](docs/TERRAFORM.md)
+- [Monitoring Documentation](docs/MONITORING.md)
+- [Security and DevSecOps Documentation](docs/SECURITY.md)
+- [Disaster Recovery Documentation](docs/DISASTER_RECOVERY.md)
 
 ## Project Outcome
 
